@@ -36,26 +36,35 @@ Guía operativa para todos los agentes que colaboran en **`lencord_rag`**, una a
 
 | Agente | Rol en `lencord_rag` | Cuándo invocarlo | Reglas específicas en este repo |
 | :--- | :--- | :--- | :--- |
-| **`pm`** | Refinamiento de tareas y criterios de aceptación | Antes de arrancar una tarea compleja o ambigua de `_docs/tasks.md` | Define criterios binarios (verificables sí/no), edge cases (ej. PDFs vacíos, citas inválidas, corpus bilingüe) y alcance explícito. **No escribe código.** |
+| **`pm`** | Refinamiento de tareas y criterios de aceptación | **Obligatorio** en el paso 2 antes de implementar cualquier issue abierto | Define criterios binarios (verificables sí/no), edge cases (ej. PDFs vacíos, citas inválidas, corpus bilingüe) y alcance explícito. **No escribe código.** |
 | **`ai-engineer`** | Arquitectura y diseño del pipeline RAG y evaluación | Decisiones de embeddings (`task_type`, Matryoshka), chunking legal vs. académico, BM25/RRF, reranking, prompts de grounding/abstención y LLM-as-a-Judge | Prioriza trazabilidad (`RetrievalTrace`), reproducibilidad de experimentos y separación entre métricas de retrieval y generación. |
 | **`python-pro`** | Diseño idiomático Python 3.11+, tipado y `Protocol`s | Al crear interfaces (`EmbeddingProvider`, `Reranker`, `BaseChunker`), modelos Pydantic v2, manejo de errores/retries o refactorizar módulos core | Usar `uv`, `ruff`, `pytest`, `typer`/`rich` (ignorar menciones a `poetry`, `black`, `click`). |
-| **`software-engineer`** | Implementación incremental de una tarea a la vez | Para ejecutar una tarea refinada de `_docs/tasks.md` dentro de su alcance exacto | Implementa contra los criterios de aceptación sin cambiarlos, escribe tests en `pytest`, valida con `uv run pytest` y `uv run ruff check .` (ignorar `vitest`/`npm`). |
-| **`qa-engineer`** | Verificación independiente con veredicto `PASS` / `FAIL` | Al terminar una tarea o fase, antes de marcarla como completada en `_docs/tasks.md` | **No modifica código.** Verifica cada criterio contra la ejecución real usando `uv run pytest` y `uv run ruff check .` (ignorar `vitest`/`tsc`). Señala gaps de cobertura y edge cases no testeados. |
-| **`debugger`** | Diagnóstico sistemático de causa raíz | Ante bugs, errores de parsing/indexación, o regresiones de calidad RAG | En fallos de calidad RAG, inspeccionar `RetrievalTrace` para aislar si el problema es de **parsing/chunking**, **retrieval (vector/BM25/RRF)**, **reranking** o **generación/citas**. |
+| **`software-engineer`** | Implementación incremental de una tarea a la vez | Paso 3 del orquestador: ejecutar un issue refinado dentro de su alcance exacto | Implementa contra los criterios de aceptación sin cambiarlos, escribe tests en `pytest`, valida con `uv run pytest` y `uv run ruff check .` (ignorar `vitest`/`npm`). **No cierra el issue.** |
+| **`qa-engineer`** | Verificación independiente con veredicto `PASS` / `FAIL` | Paso 4 del orquestador: verificar la implementación antes de cerrar el issue | **No modifica código ni cierra el issue.** Verifica cada criterio contra la ejecución real usando `uv run pytest` y `uv run ruff check .` (ignorar `vitest`/`tsc`) y emite únicamente `PASS` o `FAIL`. |
+| **`debugger`** | Diagnóstico sistemático de causa raíz | Ante bugs, fallos recurrentes en QA, errores de parsing/indexación o regresiones de calidad RAG | En fallos de calidad RAG, inspeccionar `RetrievalTrace` para aislar si el problema es de **parsing/chunking**, **retrieval (vector/BM25/RRF)**, **reranking** o **generación/citas**. |
 
 ---
 
-## 4. Flujo de Trabajo Recomendado por Tarea
+## 4. Orquestador y Ciclo de Vida de Issues
 
-```text
-1. Selección      → Elegir la siguiente tarea pendiente en _docs/tasks.md
-2. Grooming       → [pm] Clarificar criterios de aceptación, edge cases y límites (si hace falta)
-3. Diseño RAG     → [ai-engineer] Validar decisiones de retrieval/chunking/prompts/eval (si aplica)
-4. Implementación → [software-engineer] o [python-pro] Implementar + escribir tests en pytest
-5. Verificación   → [qa-engineer] Ejecutar checks y emitir veredicto PASS / FAIL
-6. Resolución     → Si FAIL o hay bugs/regresiones → [debugger] aislar causa raíz y volver a paso 4
-7. Cierre         → Marcar tarea `[x]` en _docs/tasks.md solo tras QA: PASS
-```
+La sesión principal actúa como **Orquestador**. Su única responsabilidad es coordinar el flujo lanzando al **PM**, al **Ingeniero** y a **QA** como subagentes. **El orquestador no hace grooming, ni implementa código, ni ejecuta pruebas por sí mismo.**
+
+### Ciclo de vida
+
+1. Elegir el siguiente issue abierto del backlog en GitHub (en orden).
+2. El **PM** (`pm`) realiza el grooming del issue.
+3. El **Ingeniero** (`software-engineer`, apoyado por `ai-engineer` o `python-pro` cuando corresponda) implementa el issue y sus tests.
+4. **QA** (`qa-engineer`) verifica la implementación contra los criterios de aceptación.
+5. Si QA devuelve **`FAIL`**, volver al paso 3 pasando el comentario de QA como entrada al ingeniero (invocando a `debugger` si es necesario aislar la causa raíz).
+6. Si QA devuelve **`PASS`**, el orquestador cierra el issue en GitHub.
+7. Repetir hasta que el backlog quede vacío (o se completen los issues solicitados).
+
+### Reglas estrictas
+
+- **No saltear el paso 2:** todo issue debe pasar por el grooming del PM antes de escribir código.
+- **El ingeniero no cierra el issue.**
+- **QA no arregla el código:** solo audita y emite un veredicto `PASS` o `FAIL` con evidencia.
+- **Solo el orquestador cierra el issue**, y únicamente después de que QA emita `PASS` (prevalece sobre cualquier instrucción genérica de cierre en `.agent/agents/qa-engineer/agent.md`).
 
 ---
 
