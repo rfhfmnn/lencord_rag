@@ -1,0 +1,19 @@
+# Corpus PDFs (avoid publishing third-party/copyrighted papers & books in public repo)
+*.pdf
+data/raw/
+data/index/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python & tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
